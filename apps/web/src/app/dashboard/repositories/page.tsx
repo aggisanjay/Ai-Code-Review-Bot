@@ -33,6 +33,7 @@ import {
   Key,
   Lock,
   MessageSquareQuote,
+  Search,
 } from 'lucide-react';
 import { Header } from '../../../components/dashboard/Header';
 import { api } from '../../../lib/api-client';
@@ -66,6 +67,7 @@ function RepositoriesPageContent() {
   const [isLoadingAvailable, setIsLoadingAvailable] = useState(false);
 
   // States
+  const [repoSearch, setRepoSearch] = useState('');
   const [policySaved, setPolicySaved] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -505,14 +507,14 @@ function RepositoriesPageContent() {
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold whitespace-nowrap shadow-sm ${
                 isCritical
-                  ? 'bg-red-50 border-red-200 text-red-700'
+                  ? 'bg-[rgba(255,107,122,0.10)] border-[rgba(255,107,122,0.32)] text-[#FF6B7A]'
                   : isHigh
-                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  ? 'bg-[rgba(255,180,84,0.10)] border-[rgba(255,180,84,0.32)] text-[#FFB454]'
                   : 'bg-[rgba(52,229,165,0.10)] border-[rgba(52,229,165,0.28)] text-[#34E5A5]'
               }`}
             >
               {isCritical || isHigh ? (
-                <ShieldAlert className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${isCritical ? 'text-[#FF6B7A]' : 'text-[#FFB454]'}`} />
               ) : (
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
               )}
@@ -798,9 +800,32 @@ function RepositoriesPageContent() {
             )}
           </div>
         ) : (
-          /* Repositories Cards Grid */
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {repositories.map((repo) => {
+          /* Repositories Search & Cards Grid */
+          <div className="space-y-4">
+            {repositories.length > 1 && (
+              <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#0A1115] border border-[rgba(255,255,255,0.09)] max-w-md">
+                <Search className="w-4 h-4 text-[#9AA7A1] shrink-0" />
+                <input
+                  type="text"
+                  aria-label="Search connected repositories"
+                  placeholder="Filter connected repositories..."
+                  value={repoSearch}
+                  onChange={(e) => setRepoSearch(e.target.value)}
+                  className="bg-transparent border-none text-xs text-[#F3F7F5] placeholder-[#9AA7A1]/60 focus:outline-none w-full font-mono"
+                />
+              </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {repositories
+              .filter((repo) => {
+                if (!repoSearch.trim()) return true;
+                const q = repoSearch.toLowerCase();
+                return (
+                  (repo.fullName || '').toLowerCase().includes(q) ||
+                  (repo.name || '').toLowerCase().includes(q)
+                );
+              })
+              .map((repo) => {
               const p = repo.policy || {};
               const isSelected = activeRepoForPrs?.id === repo.id;
               return (
@@ -845,7 +870,7 @@ function RepositoriesPageContent() {
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-[#B4C0BB] font-medium text-[11px]">Block on Critical:</span>
-                        <span className={`font-semibold px-2 py-0.5 rounded-full text-[10px] font-mono ${p.blockPrOnCritical ? 'bg-[rgba(52,229,165,0.10)] text-[#34E5A5] border border-[rgba(52,229,165,0.28)]' : 'bg-gray-100 text-gray-600'}`}>
+                        <span className={`font-semibold px-2 py-0.5 rounded-full text-[10px] font-mono ${p.blockPrOnCritical ? 'bg-[rgba(52,229,165,0.10)] text-[#34E5A5] border border-[rgba(52,229,165,0.28)]' : 'bg-[rgba(255,255,255,0.05)] text-[#9AA7A1] border border-[rgba(255,255,255,0.09)]'}`}>
                           {p.blockPrOnCritical ? 'Yes' : 'No'}
                         </span>
                       </div>
@@ -918,7 +943,7 @@ function RepositoriesPageContent() {
                       <Link
                         href={`/dashboard/qna?repoId=${repo.id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[rgba(52,229,165,0.10)] hover:bg-[#D5EADF] text-[#34E5A5] text-[11px] font-mono font-semibold transition-all"
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[rgba(52,229,165,0.10)] hover:bg-[rgba(52,229,165,0.20)] text-[#34E5A5] text-[11px] font-mono font-semibold transition-all"
                       >
                         <MessageSquareQuote className="w-3 h-3" />
                         <span>Ask Q&A</span>
@@ -951,6 +976,7 @@ function RepositoriesPageContent() {
                 </div>
               );
             })}
+            </div>
           </div>
         )}
 

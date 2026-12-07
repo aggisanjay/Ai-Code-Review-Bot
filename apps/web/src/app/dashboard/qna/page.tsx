@@ -35,6 +35,8 @@ import {
 } from 'lucide-react';
 import { Header } from '../../../components/dashboard/Header';
 import { MarkdownMessage } from '../../../components/dashboard/MarkdownMessage';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { LoadingSkeleton } from '../../../components/ui/LoadingSkeleton';
 import { api } from '../../../lib/api-client';
 
 interface Citation {
@@ -382,7 +384,7 @@ function CodebaseQnAContent() {
               <button
                 type="button"
                 onClick={(e) => handleDeleteConversation(e, activeConversationId)}
-                className="p-2 rounded-xl bg-[#0A1115] border border-[rgba(255,255,255,0.09)] text-[#94A3B8] hover:text-[#FF6B7A] hover:bg-red-50 shadow-sleek-sm transition-all"
+                className="p-2 rounded-xl bg-[#0A1115] border border-[rgba(255,255,255,0.09)] text-[#9AA7A1] hover:text-[#FF6B7A] hover:bg-[rgba(255,107,122,0.10)] shadow-sleek-sm transition-all"
                 title="Delete current thread"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -432,7 +434,17 @@ function CodebaseQnAContent() {
 
           {/* Chat Stream View */}
           <div className="flex-1 overflow-y-auto space-y-5 py-2 min-h-[460px]">
-            {messages.length === 0 ? (
+            {isPageLoading ? (
+              <LoadingSkeleton variant="table" count={3} />
+            ) : repositories.length === 0 ? (
+              <EmptyState
+                icon={FolderGit2}
+                title="No connected repositories"
+                description="Connect and index a GitHub repository first to ask architectural questions grounded in your source code."
+                actionLabel="Connect Repository"
+                actionHref="/dashboard/repositories"
+              />
+            ) : messages.length === 0 ? (
               <div className="py-12 px-6 rounded-2xl bg-[#0A1115] border border-[rgba(255,255,255,0.09)] text-center shadow-sleek-sm max-w-2xl mx-auto my-auto space-y-4">
                 <div className="w-14 h-14 rounded-2xl bg-[rgba(52,229,165,0.10)] border border-[rgba(52,229,165,0.28)] flex items-center justify-center text-[#34E5A5] mx-auto shadow-sm">
                   <Sparkles className="w-7 h-7" />
@@ -566,7 +578,7 @@ function CodebaseQnAContent() {
                                       </div>
 
                                       {cite.snippet && (
-                                        <div className="p-2 rounded bg-[#0A1115] border border-[rgba(255,255,255,0.09)] text-[11px] text-[#475467] overflow-x-auto font-mono whitespace-pre line-clamp-3">
+                                        <div className="p-2 rounded bg-[#04070A] border border-[rgba(255,255,255,0.09)] text-[11px] text-[#B4C0BB] overflow-x-auto font-mono whitespace-pre line-clamp-3">
                                           {cite.snippet}
                                         </div>
                                       )}
@@ -594,6 +606,14 @@ function CodebaseQnAContent() {
                   </div>
                 </div>
               ))
+            )}
+            {isLoading && (
+              <div className="flex items-start">
+                <div className="rounded-2xl rounded-bl-sm bg-[#0A1115] border border-[rgba(52,229,165,0.25)] px-4 py-3 text-xs font-mono text-[#34E5A5] flex items-center gap-2.5">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  <span>Retrieving indexed code chunks and generating grounded response...</span>
+                </div>
+              </div>
             )}
             <div ref={messagesEndRef} />
           </div>
