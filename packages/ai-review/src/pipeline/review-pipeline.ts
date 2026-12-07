@@ -39,7 +39,7 @@ function parseAndRepairLlmJson(rawResponse: string): any {
         return match.replace(/\r?\n/g, '\\n').replace(/\t/g, '\\t');
       });
       return JSON.parse(sanitized);
-    } catch { }
+    } catch {}
 
     // 3. Salvage truncated JSON (e.g. Unterminated string or cut-off finding object)
     const findingsIdx = cleanJsonStr.indexOf('"findings"');
@@ -77,7 +77,7 @@ function parseAndRepairLlmJson(rawResponse: string): any {
           const repaired = JSON.parse(fallbackSlice);
           console.warn('⚠️ Successfully salvaged top-level LLM summary; truncated findings array was safely closed.');
           return repaired;
-        } catch { }
+        } catch {}
       }
     }
 
