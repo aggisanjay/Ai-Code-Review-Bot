@@ -58,21 +58,9 @@ export function Tilt3D({ children, max = 7, className = '' }: {
   );
 }
 
+import { AnimatedCounter } from './AnimatedCounter';
+
 /** Counts up to a number string like "42", "3.5 hrs", "12s" when scrolled into view. */
 export function CountUp({ value }: { value: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  const m = value.match(/^(-?[\d.]+)(.*)$/);
-  useEffect(() => {
-    if (!inView || !m || !ref.current) return;
-    const target = parseFloat(m[1]);
-    const decimals = (m[1].split('.')[1] || '').length;
-    const c = animate(0, target, {
-      duration: 1.2, ease: 'easeOut',
-      onUpdate: (v) => { if (ref.current) ref.current.textContent = v.toFixed(decimals) + m[2]; },
-    });
-    return () => c.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inView, value]);
-  return <span ref={ref}>{m ? '0' + m[2] : value}</span>;
+  return <AnimatedCounter value={value} />;
 }

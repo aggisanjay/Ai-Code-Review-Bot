@@ -90,7 +90,7 @@ pullRequestsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => 
         ? {
             id: latestJob.id,
             status: latestJob.status,
-            overallRisk: latestJob.result?.overallRisk || 'SAFE',
+            overallRisk: latestJob.result?.overallRisk ?? null,
             findingCounts,
             totalFindings: findings.length,
             durationSeconds: latestJob.durationSeconds,
