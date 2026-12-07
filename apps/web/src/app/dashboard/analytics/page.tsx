@@ -181,8 +181,8 @@ export default function AnalyticsPage() {
                 />
                 <MetricCard
                   title="Avg Review Duration"
-                  value={avgDuration}
-                  animateValue={avgDuration !== '—'}
+                  value={avgReviewDuration}
+                  animateValue={avgReviewDuration !== '—'}
                   subtitle={
                     data?.telemetryCoverage?.reviewsWithDurationCount
                       ? `From ${data.telemetryCoverage.reviewsWithDurationCount} timed job(s)`
