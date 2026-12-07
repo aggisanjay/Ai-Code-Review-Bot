@@ -7,6 +7,7 @@ import {
   ThumbsDown,
 } from 'lucide-react';
 import { ReviewFinding } from '@reviewflow/shared';
+import { ReviewStatusBadge } from './ReviewStatusBadge';
 
 interface DiffViewerProps {
   files: Array<{
@@ -111,9 +112,9 @@ export function DiffViewer({ files, findings, onDismissFinding }: DiffViewerProp
               <div
                 className={`flex items-stretch hover:bg-[#04070A] transition-colors ${
                   isAdd
-                    ? 'bg-emerald-50 text-[#34E5A5]'
+                    ? 'bg-[rgba(16,185,129,0.10)] text-[#34E5A5]'
                     : isDel
-                    ? 'bg-rose-50 text-[#FF6B7A]'
+                    ? 'bg-[rgba(255,107,122,0.10)] text-[#FF6B7A]'
                     : 'text-[#F3F7F5]'
                 }`}
               >
@@ -138,18 +139,13 @@ export function DiffViewer({ files, findings, onDismissFinding }: DiffViewerProp
               {matchingFindings.map((finding) => (
                 <div
                   key={finding.id}
-                  className="p-5 my-3 mx-6 rounded-2xl border border-[rgba(255,93,108,0.32)] bg-[#FFF8F8] shadow-sleek-md text-[#F3F7F5]"
+                  className="p-5 my-3 mx-6 rounded-2xl border border-[rgba(255,107,122,0.32)] bg-[#0D1318] shadow-sleek-md text-[#F3F7F5]"
                 >
                   <div className="flex items-start justify-between gap-4 mb-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-mono ${
-                          finding.severity === 'CRITICAL'
-                            ? 'bg-[rgba(255,93,108,0.10)] text-[#FF6B7A] border border-[rgba(255,93,108,0.32)]'
-                            : 'bg-[rgba(255,180,84,0.10)] text-[#FFB454] border border-[rgba(255,180,84,0.32)]'
-                        }`}
-                      >
-                        [{finding.severity}] {finding.category}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <ReviewStatusBadge variant="risk" value={finding.severity} />
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.09)] text-[#9AA7A1]">
+                        {finding.category}
                       </span>
                       <h4 className="font-bold text-[#F3F7F5] text-xs font-display">{finding.title}</h4>
                     </div>

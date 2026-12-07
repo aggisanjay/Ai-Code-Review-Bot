@@ -3,11 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard,
   GitPullRequest,
   FolderGit2,
-  BarChart3,
   Settings,
   LogOut,
   Building2,
@@ -15,6 +15,8 @@ import {
   Activity,
   ChevronDown,
   Check,
+  Menu,
+  X,
 } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -22,7 +24,9 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
 
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [org, setOrg] = useState<{ id?: string; name: string; plan: string } | null>(null);
   const [organizations, setOrganizations] = useState<any[]>([]);
@@ -128,12 +132,12 @@ export function Sidebar() {
   };
 
   const navigation = [
-    { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Codebase Q&A', href: '/dashboard/qna', icon: Sparkles },
-    { name: 'Pull Requests', href: '/dashboard/pull-requests', icon: GitPullRequest },
-    { name: 'Repositories', href: '/dashboard/repositories', icon: FolderGit2 },
-    { name: 'AI Observability', href: '/dashboard/analytics', icon: Activity },
-    { name: 'Settings & Policy', href: '/dashboard/settings', icon: Settings },
+    { name: 'Overview', href: '/dashboard', icon: LayoutDashboard, matchPrefix: false },
+    { name: 'Codebase Q&A', href: '/dashboard/qna', icon: Sparkles, matchPrefix: true },
+    { name: 'Pull Requests', href: '/dashboard/pull-requests', icon: GitPullRequest, matchPrefix: true, alsoMatch: '/dashboard/reviews' },
+    { name: 'Repositories', href: '/dashboard/repositories', icon: FolderGit2, matchPrefix: true },
+    { name: 'AI Observability', href: '/dashboard/analytics', icon: Activity, matchPrefix: true },
+    { name: 'Settings & Policy', href: '/dashboard/settings', icon: Settings, matchPrefix: true },
   ];
 
   const userInitials = user?.name
@@ -151,24 +155,56 @@ export function Sidebar() {
       : 0;
 
   return (
-    <aside className="w-64 border-r border-[rgba(255,255,255,0.09)] bg-[#0A1115] flex flex-col justify-between shrink-0 h-screen sticky top-0 shadow-sm">
-      <div>
-        {/* Organization Brand Header */}
-        <div className="h-16 border-b border-[rgba(255,255,255,0.09)] px-5 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-full bg-[#126B50] flex items-center justify-center transition-transform group-hover:scale-105 shadow-sm">
-              <GitPullRequest className="w-4 h-4 text-white" />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-sm tracking-tight text-[#F3F7F5] font-display">
-                ReviewFlow
-              </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[rgba(52,229,165,0.10)] text-[#34E5A5] font-mono font-bold border border-[rgba(52,229,165,0.28)]">
-                AI
-              </span>
-            </div>
-          </Link>
-        </div>
+    <>
+      {/* Mobile Sidebar Toggle Button */}
+      <button
+        type="button"
+        aria-label="Open navigation menu"
+        onClick={() => setMobileOpen(true)}
+        className="md:hidden fixed bottom-5 right-5 z-50 w-11 h-11 rounded-full bg-[#126B50] text-white shadow-lg border border-[rgba(52,229,165,0.4)] flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34E5A5]"
+      >
+        <Menu className="w-5 h-5" />
+      </button>
+
+      {/* Mobile Backdrop */}
+      {mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          className="md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`w-64 border-r border-[rgba(255,255,255,0.09)] bg-[#0A1115] flex flex-col justify-between shrink-0 h-screen fixed md:sticky top-0 z-50 shadow-sm transition-transform duration-200 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+      >
+        <div>
+          {/* Organization Brand Header */}
+          <div className="h-16 border-b border-[rgba(255,255,255,0.09)] px-5 flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2.5 group" onClick={() => setMobileOpen(false)}>
+              <div className="w-8 h-8 rounded-full bg-[#126B50] flex items-center justify-center transition-transform group-hover:scale-105 shadow-sm">
+                <GitPullRequest className="w-4 h-4 text-white" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-sm tracking-tight text-[#F3F7F5] font-display">
+                  ReviewFlow
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[rgba(52,229,165,0.10)] text-[#34E5A5] font-mono font-bold border border-[rgba(52,229,165,0.28)]">
+                  AI
+                </span>
+              </div>
+            </Link>
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileOpen(false)}
+              className="md:hidden p-1.5 rounded-lg text-[#9AA7A1] hover:text-[#F3F7F5]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
         {/* Active Organization Switcher Card */}
         <div className="p-3.5 relative">
@@ -234,21 +270,32 @@ export function Sidebar() {
         </div>
 
         {/* Nav Links */}
-        <nav className="px-3 space-y-1 mt-1">
+        <nav className="px-3 space-y-1 mt-1" aria-label="Dashboard navigation">
           {navigation.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = item.matchPrefix
+              ? pathname.startsWith(item.href) || (item.alsoMatch ? pathname.startsWith(item.alsoMatch) : false)
+              : pathname === item.href;
             return (
               <Link
                 key={item.name}
                 href={item.href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-fast ${
+                onClick={() => setMobileOpen(false)}
+                className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34E5A5] ${
                   isActive
-                    ? 'bg-[rgba(52,229,165,0.10)] text-[#34E5A5] font-semibold border border-[rgba(52,229,165,0.28)] shadow-sm'
-                    : 'text-[#B4C0BB] hover:bg-[rgba(255,255,255,0.035)] hover:text-[#F3F7F5] border border-transparent'
+                    ? 'text-[#34E5A5] font-semibold'
+                    : 'text-[#B4C0BB] hover:bg-[rgba(255,255,255,0.035)] hover:text-[#F3F7F5]'
                 }`}
               >
-                <item.icon className={`w-4 h-4 ${isActive ? 'text-[#34E5A5]' : 'text-[#B4C0BB]'}`} />
-                <span>{item.name}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId={reduceMotion ? undefined : 'sidebar-active-nav'}
+                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-[rgba(52,229,165,0.10)] border border-[rgba(52,229,165,0.28)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <item.icon className={`relative z-10 w-4 h-4 ${isActive ? 'text-[#34E5A5]' : 'text-[#B4C0BB]'}`} />
+                <span className="relative z-10">{item.name}</span>
               </Link>
             );
           })}
@@ -290,12 +337,13 @@ export function Sidebar() {
           <button
             onClick={handleLogout}
             title="Log out"
-            className="text-[#B4C0BB] hover:text-[#FF6B7A] p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+            className="text-[#B4C0BB] hover:text-[#FF6B7A] p-1.5 rounded-lg hover:bg-[rgba(255,107,122,0.12)] transition-colors"
           >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
       </div>
     </aside>
+    </>
   );
 }
