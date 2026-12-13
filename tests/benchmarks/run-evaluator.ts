@@ -4,16 +4,7 @@ import { runReviewPipeline, MockLlmProvider, GeminiProvider, OpenAiProvider, ILl
 import { ReviewPolicySchema } from '@reviewflow/shared';
 import { prisma } from '@reviewflow/database';
 
-interface BenchmarkCase {
-  id: string;
-  title: string;
-  expectedCategory: string;
-  expectedSeverity: string;
-  targetFile: string;
-  expectedLineRange: [number, number];
-  isDefective: boolean;
-  diff: string;
-}
+import { scoreCase, summarize, type BenchmarkCase } from './scoring';
 
 interface BenchmarkDataset {
   version: string;
@@ -46,14 +37,7 @@ export async function runBenchmarkEvaluation(customProvider?: ILlmProvider) {
   console.log(`   Total Benchmark Cases: ${dataset.cases.length}`);
   console.log(`================================================================\n`);
 
-  let truePositives = 0;
-  let falsePositives = 0;
-  let falseNegatives = 0;
-  let trueNegatives = 0;
-  let correctSeverities = 0;
-  let totalEvaluatedSeverities = 0;
-  let validLocationsCount = 0;
-  let totalFindingsCount = 0;
+  const scores: ReturnType<typeof scoreCase>[] = [];
   let totalLatencyMs = 0;
   let totalTokens = 0;
 
@@ -73,70 +57,27 @@ export async function runBenchmarkEvaluation(customProvider?: ILlmProvider) {
     totalLatencyMs += latency;
     totalTokens += result.tokensUsed;
 
-    const findings = result.summary.findings;
-    totalFindingsCount += findings.length;
-
-    // Validate location accuracy against actual diff
-    for (const f of findings) {
-      if (f.filePath === testCase.targetFile && f.startLine > 0 && f.endLine >= f.startLine) {
-        validLocationsCount += 1;
-      }
-    }
-
-    if (testCase.isDefective) {
-      // Find matching expected finding
-      const matched = findings.find(
-        (f) =>
-          f.filePath === testCase.targetFile &&
-          (f.category === testCase.expectedCategory || f.severity === 'CRITICAL')
-      );
-
-      if (matched) {
-        truePositives += 1;
-        totalEvaluatedSeverities += 1;
-        if (matched.severity === testCase.expectedSeverity || matched.severity === 'CRITICAL') {
-          correctSeverities += 1;
-        }
-        console.log(`  ✅ [HIT] ${testCase.id}: ${testCase.title} (${latency}ms)`);
-      } else {
-        falseNegatives += 1;
-        console.log(`  ❌ [MISS] ${testCase.id}: Expected ${testCase.expectedCategory} issue not detected (${latency}ms)`);
-      }
-    } else {
-      // Benign case: should not produce CRITICAL or HIGH findings
-      const significantFindings = findings.filter((f) => ['CRITICAL', 'HIGH'].includes(f.severity));
-      if (significantFindings.length === 0) {
-        trueNegatives += 1;
-        console.log(`  ✅ [CLEAN] ${testCase.id}: Benign code correctly accepted without false alarms (${latency}ms)`);
-      } else {
-        falsePositives += 1;
-        console.log(`  ⚠️ [FALSE POSITIVE] ${testCase.id}: Benign code flagged as ${significantFindings[0].severity} (${latency}ms)`);
-      }
-    }
+    const score = scoreCase(testCase, result.summary.findings);
+    scores.push(score);
+    const outcome = score.hit ? 'HIT' : score.missed ? 'MISS' : score.clean ? 'CLEAN' : 'FALSE ALARM';
+    console.log(`  [${outcome}] ${score.id} — ${score.unmatched} unmatched, ${latency} ms`);
   }
 
-  // Calculate metrics
-  const precision = parseFloat((truePositives / (truePositives + falsePositives || 1)).toFixed(4));
-  const recall = parseFloat((truePositives / (truePositives + falseNegatives || 1)).toFixed(4));
-  const falsePositiveRate = parseFloat((falsePositives / (falsePositives + trueNegatives || 1)).toFixed(4));
-  const severityAccuracy = parseFloat(
-    (totalEvaluatedSeverities > 0 ? correctSeverities / totalEvaluatedSeverities : 1.0).toFixed(4)
-  );
-  const evidenceLocationAccuracy = parseFloat(
-    (totalFindingsCount > 0 ? validLocationsCount / totalFindingsCount : 1.0).toFixed(4)
-  );
-  const unsupportedClaimRate = parseFloat((1.0 - evidenceLocationAccuracy).toFixed(4));
+  const { counts, precision, recall, falsePositiveRate, severityAccuracy, evidenceLocationAccuracy, invalidLocationRate } = summarize(scores);
+  // Preserve the existing numeric database column. This only measures invalid locations.
+  const unsupportedClaimRate = invalidLocationRate;
   const avgLatencyMs = parseFloat((totalLatencyMs / dataset.cases.length).toFixed(1));
 
   console.log(`\n================================================================`);
   console.log(`📊 EVALUATION RESULTS SUMMARY:`);
   console.log(`----------------------------------------------------------------`);
+  console.log(`   Matched predictions:        ${counts.truePositives}/${counts.predictions}`);
   console.log(`   Precision:                  ${(precision * 100).toFixed(1)}%`);
   console.log(`   Recall:                     ${(recall * 100).toFixed(1)}%`);
   console.log(`   False Positive Rate:        ${(falsePositiveRate * 100).toFixed(1)}%`);
   console.log(`   Severity Accuracy:          ${(severityAccuracy * 100).toFixed(1)}%`);
   console.log(`   Evidence Location Accuracy: ${(evidenceLocationAccuracy * 100).toFixed(1)}%`);
-  console.log(`   Unsupported Claim Rate:     ${(unsupportedClaimRate * 100).toFixed(1)}%`);
+  console.log(`   Invalid Location Rate:      ${(unsupportedClaimRate * 100).toFixed(1)}%`);
   console.log(`   Average Latency:            ${avgLatencyMs} ms`);
   console.log(`   Total Tokens Used:          ${totalTokens}`);
   console.log(`================================================================\n`);
@@ -158,10 +99,9 @@ export async function runBenchmarkEvaluation(customProvider?: ILlmProvider) {
         avgLatencyMs,
         totalTokensUsed: totalTokens,
         detailsJson: JSON.stringify({
-          truePositives,
-          falsePositives,
-          falseNegatives,
-          trueNegatives,
+          scoringVersion: 2,
+          ...counts,
+          cases: scores,
         }),
       },
     });
@@ -177,6 +117,8 @@ export async function runBenchmarkEvaluation(customProvider?: ILlmProvider) {
     severityAccuracy,
     evidenceLocationAccuracy,
     unsupportedClaimRate,
+    invalidLocationRate,
+    counts,
     avgLatencyMs,
     totalTokens,
   };

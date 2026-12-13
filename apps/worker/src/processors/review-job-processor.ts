@@ -2,6 +2,8 @@ import { prisma } from '@reviewflow/database';
 import { runReviewPipeline, ILlmProvider, GeminiProvider, OpenAiProvider, MockLlmProvider } from '@reviewflow/ai-review';
 import {
   IGitHubAdapter,
+  isAddedLineRange,
+  parseGitDiff,
   GitHubAppClient,
   MockGitHubAdapter,
 } from '@reviewflow/github-client';
@@ -399,7 +401,10 @@ export async function processReviewJob(jobId: string, options?: ProcessReviewJob
 
     if (policy.autoPostInlineComments && pipelineResult.summary.findings.length > 0) {
       try {
-        const inlineComments = pipelineResult.summary.findings.slice(0, 10).map((f) => ({
+        // Keep rejected locations visible to the evaluator, but never post them inline.
+        const files = parseGitDiff(filteredDiff);
+        const supported = pipelineResult.summary.findings.filter(f => isAddedLineRange(files, f));
+        const inlineComments = supported.slice(0, 10).map((f) => ({
           path: f.filePath,
           line: f.startLine,
           body: `### [${f.severity}] ${f.title}\n\n${f.explanation}\n\n**Remediation:**\n${f.remediation}${
