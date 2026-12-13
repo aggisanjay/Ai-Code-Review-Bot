@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGitDiff } from '../../packages/github-client/src/diff-parser';
+import { parseGitDiff, isAddedLineRange } from '../../packages/github-client/src/diff-parser';
 import { SAMPLE_DIFF_JWT_AUTH } from '../../packages/github-client/src/mock-github-adapter';
 
 test('diff-parser: accurately parses unified git diff into files and hunks', () => {
@@ -26,4 +26,11 @@ test('diff-parser: handles empty or invalid diff gracefully', () => {
 
   const invalidResult = parseGitDiff(null as unknown as string);
   assert.deepEqual(invalidResult, [], 'Null diff should return empty array');
+});
+
+test('line anchors preserve increment and decrement expressions without inventing a trailing line', () => {
+  const files = parseGitDiff('diff --git a/a.ts b/a.ts\n@@ -1 +1,2 @@\n---n\n+++n\n+done()\n');
+  assert.deepEqual(files[0].hunks[0].lines.map(l => l.content), ['--n', '++n', 'done()']);
+  assert.equal(isAddedLineRange(files, { filePath: 'a.ts', startLine: 1, endLine: 2 }), true);
+  assert.equal(isAddedLineRange(files, { filePath: 'a.ts', startLine: 1, endLine: 3 }), false);
 });

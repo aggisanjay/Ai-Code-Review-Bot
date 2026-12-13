@@ -83,24 +83,24 @@ export function parseGitDiff(diffText: string): ParsedDiffFile[] {
 
       if (!currentHunk) continue;
 
-      if (line.startsWith('+') && !line.startsWith('+++')) {
+      if (line.startsWith('+')) {
         currentHunk.lines.push({
           type: 'add',
           content: line.substring(1),
           newLineNumber: newCurrentLine++,
         });
         additions++;
-      } else if (line.startsWith('-') && !line.startsWith('---')) {
+      } else if (line.startsWith('-')) {
         currentHunk.lines.push({
           type: 'delete',
           content: line.substring(1),
           oldLineNumber: oldCurrentLine++,
         });
         deletions++;
-      } else if (line.startsWith(' ') || line === '') {
+      } else if (line.startsWith(' ') || (line === '' && i < lines.length - 1)) {
         currentHunk.lines.push({
           type: 'context',
-          content: line.startsWith(' ') ? line.substring(1) : line,
+          content: line.substring(1),
           oldLineNumber: oldCurrentLine++,
           newLineNumber: newCurrentLine++,
         });
@@ -122,4 +122,19 @@ export function parseGitDiff(diffText: string): ParsedDiffFile[] {
   }
 
   return files;
+}
+
+// Anchor an inline comment to a real addition. A multi-line span must end in the same hunk.
+export function isAddedLineRange(
+  files: ParsedDiffFile[],
+  { filePath, startLine, endLine }: { filePath?: string; startLine?: number; endLine?: number }
+): boolean {
+  if (!filePath || typeof startLine !== 'number' || typeof endLine !== 'number') return false;
+  if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
+    return false;
+  }
+  return files.some(file => file.newPath === filePath && file.hunks.some(hunk =>
+    hunk.lines.some(line => line.type === 'add' && line.newLineNumber === startLine) &&
+    hunk.lines.some(line => line.newLineNumber === endLine)
+  ));
 }
