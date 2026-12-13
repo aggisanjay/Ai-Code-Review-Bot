@@ -3,7 +3,7 @@ import { GeistMono } from 'geist/font/mono';
 import { Nav } from '../components/landing/Nav';
 import { Hero } from '../components/landing/Hero';
 import { Pillars3D } from '../components/landing/Pillars3D';
-import { Metrics, QnA, Safety, Analytics, Pricing, FAQ, CTA, Footer } from '../components/landing/Sections';
+import { QnA, Safety, Analytics, Pricing, FAQ, CTA, Footer } from '../components/landing/Sections';
 
 export default function LandingPage() {
   return (
@@ -11,7 +11,6 @@ export default function LandingPage() {
       <Nav />
       <main>
         <Hero />
-        <Metrics />
         <Pillars3D />
         <QnA />
         <Safety />

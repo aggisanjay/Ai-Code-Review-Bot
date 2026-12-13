@@ -1,35 +1,41 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Menu, X } from 'lucide-react';
 import { Logo } from '../ui/Logo';
+import styles from './nav.module.css';
 
-const LINKS = [['Pillars', '/#pillars'], ['Codebase Q&A', '/#qna'], ['Safety', '/#safety'], ['Pricing', '/#pricing'], ['Docs', '/docs']];
+const links = [['Reviews', '/#pillars'], ['Codebase Q&A', '/#qna'], ['Safety', '/#safety'], ['Pricing', '/#pricing'], ['Docs', '/docs']];
 
 export function Nav() {
-  const [solid, setSolid] = useState(false);
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const on = () => setSolid(window.scrollY > 24);
-    on(); window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, []);
+    if (!open) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [open]);
+
   return (
-    <header className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-      <nav
-        className={`flex w-full max-w-4xl items-center justify-between rounded-full border px-3 py-2 pl-4 transition-all duration-500 ${
-          solid ? 'border-white/10 bg-[#04070A]/70 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl' : 'border-transparent bg-transparent'
-        }`}
-        aria-label="Primary"
-      >
+    <header className={styles.header}>
+      <nav aria-label="Primary">
         <Logo />
-        <div className="hidden items-center gap-7 text-[13.5px] text-[#F3F7F5]/65 md:flex">
-          {LINKS.map(([l, h]) => (
-            <Link key={h} href={h} className="transition-colors hover:text-white">{l}</Link>
-          ))}
+        <div id="product-nav" className={styles.links} data-open={open}>
+          {links.map(([name, href]) => <Link key={name} href={href} onClick={() => setOpen(false)}>{name}</Link>)}
+          <Link href="/login" className={styles.mobileLogin}>Sign in</Link>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href="/login" className="hidden rounded-full px-4 py-2 text-[13.5px] text-[#F3F7F5]/70 hover:text-white sm:block">Sign in</Link>
-          <Link href="/signup" className="rounded-full bg-[#F3F7F5] px-4 py-2 text-[13.5px] font-medium text-[#04070A] transition hover:bg-white">Start free</Link>
+        <div className={styles.account}>
+          <Link href="/login" className={styles.login}>Sign in</Link>
+          <Link href="/signup" className={styles.signup}>Get started</Link>
+          <button ref={toggle} type="button" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open}
+            aria-controls="product-nav" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </nav>
     </header>

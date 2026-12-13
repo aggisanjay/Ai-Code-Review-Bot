@@ -13,25 +13,6 @@ const ORB_VIDEO = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIX
 const wrap = 'mx-auto max-w-6xl px-5';
 const glass = 'rounded-2xl border border-white/10 bg-white/[0.035] backdrop-blur-xl';
 
-/* ───────── Metrics ───────── */
-export function Metrics() {
-  const items = [['100%', 'precision on the security benchmark'], ['0%', 'false-positive rate in testing'], ['5', 'engineering pillars per review'], ['0', 'writes without your approval']];
-  return (
-    <section className="border-y border-white/8 bg-[#04070A] py-16">
-      <div className={`${wrap} grid grid-cols-2 gap-y-10 md:grid-cols-4`}>
-        {items.map(([n, l], i) => (
-          <Reveal key={l} delay={i * 0.08}>
-            <div className="border-white/8 md:border-l md:pl-8">
-              <div className="text-[clamp(44px,6vw,84px)] font-light leading-none tracking-[-0.04em] text-white">{n}</div>
-              <p className="mt-3 max-w-[16ch] text-[13.5px] leading-snug text-white/50">{l}</p>
-            </div>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /* ───────── Codebase Q&A ───────── */
 export function QnA() {
   const answer = 'Sessions are validated in verifySession(), which checks the signed cookie, then loads the user. Tokens are rotated on every privileged action, and expired sessions are rejected before any route handler runs.';
@@ -39,9 +20,9 @@ export function QnA() {
     <section id="qna" className="bg-[#04070A] py-28 sm:py-36">
       <div className={`${wrap} grid items-center gap-14 lg:grid-cols-2`}>
         <div>
-          <SectionHead kicker="CODEBASE Q&A" title="Ask the repo. Get answers with receipts." body="Every answer links to the files and line ranges it came from, so you can verify in one click instead of trusting a paragraph." />
+          <SectionHead kicker="CODEBASE Q&A" title="Ask a question about your code." body="Follow a citation to the source file and check the answer against the code." />
           <ul className="mt-8 space-y-3 text-[15px] text-white/65">
-            {['Grounded in your indexed code, not guesses', 'Citations you can open at the exact lines', 'Works across every connected repository'].map((t, i) => (
+            {['Search your indexed code', 'Citations you can open at the exact lines', 'Works across every connected repository'].map((t, i) => (
               <motion.li key={t} initial={{ opacity: 0, x: -14 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.3 + i * 0.1, duration: 0.7, ease: EASE }} className="flex items-center gap-3">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#34E5A5]" />{t}
               </motion.li>
