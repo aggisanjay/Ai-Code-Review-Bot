@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-react';
+import { ReviewFocus } from '../../components/dashboard/ReviewFocus';
 import { Header } from '../../components/dashboard/Header';
 import { InsightCharts } from '../../components/dashboard/InsightCharts';
 import { MetricCard } from '../../components/dashboard/MetricCard';
@@ -139,8 +140,8 @@ export default function DashboardOverviewPage() {
   return (
     <div className="flex-1 pb-16 bg-[#04070A]">
       <Header
-        title="Dashboard Overview"
-        description="Automated code review telemetry, pull request security posture, and engineering velocity."
+        title="Review overview"
+        description="Recent pull requests and repository activity"
         isConnected={isGitHubConnected}
         action={
           <div
@@ -191,7 +192,7 @@ export default function DashboardOverviewPage() {
         )}
 
         {/* Connect GitHub Banner when disconnected */}
-        {!isLoading && !isGitHubConnected && (
+        {!isLoading && syncState === 'live' && !isGitHubConnected && (
           <div className="p-5 sm:p-6 rounded-2xl bg-[#0A1115] border border-[rgba(52,229,165,0.28)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4">
               <div className="w-11 h-11 rounded-xl bg-[rgba(52,229,165,0.10)] border border-[rgba(52,229,165,0.28)] flex items-center justify-center shrink-0">
@@ -199,13 +200,13 @@ export default function DashboardOverviewPage() {
               </div>
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-[#F3F7F5] flex flex-wrap items-center gap-2 font-display">
-                  <span>Connect Your GitHub Account or Organization</span>
+                  <span>Connect a GitHub repository</span>
                   <span className="px-2 py-0.5 rounded-full bg-[rgba(52,229,165,0.10)] text-[#34E5A5] text-[10px] font-mono border border-[rgba(52,229,165,0.28)] font-bold">
                     Action Required
                   </span>
                 </h3>
                 <p className="text-xs sm:text-sm text-[#9AA7A1] mt-1 max-w-2xl leading-relaxed">
-                  Install the ReviewFlow AI GitHub App to enable automated pull request code reviews, security scanning, and repository indexing.
+                  Choose which repositories ReviewFlow can access to start reviewing pull requests.
                 </p>
               </div>
             </div>
@@ -220,6 +221,8 @@ export default function DashboardOverviewPage() {
           </div>
         )}
 
+        {!isLoading && syncState === 'live' && isGitHubConnected && <ReviewFocus requests={pullRequests} />}
+
         {/* Primary KPI Grid */}
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -228,7 +231,7 @@ export default function DashboardOverviewPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <MetricCard
-              title="Total Review Jobs"
+              title="Review jobs"
               value={totalReviews}
               subtitle={totalReviews > 0 ? `${analytics?.completedReviews ?? 0} completed` : 'Awaiting first PR'}
               icon={GitPullRequest}
@@ -236,7 +239,7 @@ export default function DashboardOverviewPage() {
               delay={0}
             />
             <MetricCard
-              title="Critical Findings Detected"
+              title="Critical findings"
               value={criticalDetected}
               subtitle={`${totalFindings} total findings`}
               icon={ShieldAlert}
@@ -244,7 +247,7 @@ export default function DashboardOverviewPage() {
               delay={0.04}
             />
             <MetricCard
-              title="Avg Review Duration"
+              title="Average duration"
               value={avgDuration}
               animateValue={avgDuration !== '—'}
               subtitle={avgDuration === '—' ? 'No completed timings' : 'Completed jobs'}
@@ -411,7 +414,7 @@ export default function DashboardOverviewPage() {
                         ) : latestJob?.status === 'COMPLETED' ? (
                           <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(52,229,165,0.10)] text-[#34E5A5] border border-[rgba(52,229,165,0.25)] text-[10px] font-mono font-semibold">
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Clean</span>
+                            <span>{risk === 'SAFE' ? 'Clean' : 'Reviewed'}</span>
                           </span>
                         ) : null}
                         <ArrowUpRight className="w-4 h-4 text-[#9AA7A1] group-hover:text-[#34E5A5] transition-colors" />
