@@ -5,19 +5,10 @@ const database_1 = require("@reviewflow/database");
 const provider_adapter_1 = require("../providers/provider-adapter");
 async function retrieveCodeContext(params) {
     const { repositoryId, query, limit = 6, pathFilter, embeddingProvider } = params;
-    // 1. Generate query embedding
-    const [queryEmbedding] = await embeddingProvider.generateEmbeddings([query]);
-    // 2. Load code chunks from database for the repository
-    const chunks = await database_1.prisma.codeChunk.findMany({
-        where: {
-            repositoryId,
-            ...(pathFilter ? { filePath: { contains: pathFilter } } : {}),
-        },
-        take: 300, // Top candidate pool
-    });
-    if (chunks.length === 0) {
+    if (!Number.isSafeInteger(limit) || limit < 1)
         return [];
-    }
+    // Embed the query once, regardless of how many pages are scanned.
+    const [queryEmbedding] = await embeddingProvider.generateEmbeddings([query]);
     const rawTerms = query
         .toLowerCase()
         .replace(/[^a-z0-9_]/g, ' ')
@@ -45,50 +36,69 @@ async function retrieveCodeContext(params) {
             queryTerms.add(term.slice(0, -1));
     }
     const termList = Array.from(queryTerms);
-    // 3. Score chunks using hybrid retrieval (Vector Cosine + Lexical / Path Matching)
-    const scored = chunks.map((chunk) => {
-        let vectorSim = 0;
-        if (queryEmbedding && chunk.embeddingJson) {
-            try {
-                const chunkEmbedding = JSON.parse(chunk.embeddingJson);
-                vectorSim = (0, provider_adapter_1.cosineSimilarity)(queryEmbedding, chunkEmbedding);
+    // Keyset pagination avoids a fixed candidate cutoff. Retain only one page plus the best k.
+    const best = [];
+    const pageSize = 300;
+    let after;
+    while (true) {
+        const chunks = await database_1.prisma.codeChunk.findMany({
+            where: {
+                repositoryId,
+                ...(pathFilter ? { filePath: { contains: pathFilter } } : {}),
+                ...(after ? { id: { gt: after } } : {}),
+            },
+            orderBy: { id: 'asc' },
+            take: pageSize,
+        });
+        for (const chunk of chunks) {
+            let vectorSim = 0;
+            if (queryEmbedding && chunk.embeddingJson) {
+                try {
+                    const chunkEmbedding = JSON.parse(chunk.embeddingJson);
+                    vectorSim = (0, provider_adapter_1.cosineSimilarity)(queryEmbedding, chunkEmbedding);
+                }
+                catch {
+                    vectorSim = 0;
+                }
             }
-            catch {
-                vectorSim = 0;
+            // Keyword, Path & Symbol matching
+            const contentLower = chunk.content.toLowerCase();
+            const pathLower = chunk.filePath.toLowerCase();
+            const symbolLower = (chunk.symbolContext || '').toLowerCase();
+            let keywordHits = 0;
+            let pathHits = 0;
+            for (const term of termList) {
+                if (contentLower.includes(term))
+                    keywordHits += 1;
+                if (pathLower.includes(term)) {
+                    keywordHits += 3;
+                    pathHits += 1;
+                }
+                if (symbolLower.includes(term))
+                    keywordHits += 2;
             }
+            const keywordScore = Math.min(1.0, keywordHits / (rawTerms.length * 2 || 1));
+            const pathBoost = pathHits > 0 ? 0.25 : 0;
+            // Hybrid score: 50% semantic vector, 50% lexical keywords + path boost
+            const hybridScore = (vectorSim > 0 ? vectorSim * 0.5 : 0) + (keywordScore * 0.5) + pathBoost;
+            best.push({
+                chunkId: chunk.id,
+                filePath: chunk.filePath,
+                startLine: chunk.startLine,
+                endLine: chunk.endLine,
+                content: chunk.content,
+                symbolContext: chunk.symbolContext || undefined,
+                similarity: parseFloat(hybridScore.toFixed(4)),
+                commitSha: chunk.commitSha,
+            });
         }
-        // Keyword, Path & Symbol matching
-        const contentLower = chunk.content.toLowerCase();
-        const pathLower = chunk.filePath.toLowerCase();
-        const symbolLower = (chunk.symbolContext || '').toLowerCase();
-        let keywordHits = 0;
-        let pathHits = 0;
-        for (const term of termList) {
-            if (contentLower.includes(term))
-                keywordHits += 1;
-            if (pathLower.includes(term)) {
-                keywordHits += 3;
-                pathHits += 1;
-            }
-            if (symbolLower.includes(term))
-                keywordHits += 2;
-        }
-        const keywordScore = Math.min(1.0, keywordHits / (rawTerms.length * 2 || 1));
-        const pathBoost = pathHits > 0 ? 0.25 : 0;
-        // Hybrid score: 50% semantic vector, 50% lexical keywords + path boost
-        const hybridScore = (vectorSim > 0 ? vectorSim * 0.5 : 0) + (keywordScore * 0.5) + pathBoost;
-        return {
-            chunkId: chunk.id,
-            filePath: chunk.filePath,
-            startLine: chunk.startLine,
-            endLine: chunk.endLine,
-            content: chunk.content,
-            symbolContext: chunk.symbolContext || undefined,
-            similarity: parseFloat(hybridScore.toFixed(4)),
-            commitSha: chunk.commitSha,
-        };
-    });
-    // 4. Sort descending by score
-    scored.sort((a, b) => b.similarity - a.similarity);
-    return scored.slice(0, limit);
+        // Stable sorting preserves ascending database ID order for equal scores.
+        best.sort((a, b) => b.similarity - a.similarity);
+        if (best.length > limit)
+            best.length = limit;
+        if (chunks.length < pageSize)
+            break;
+        after = chunks[chunks.length - 1].id;
+    }
+    return best;
 }

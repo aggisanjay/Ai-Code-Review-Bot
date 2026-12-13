@@ -1,6 +1,6 @@
 # ReviewFlow AI — Complete AI Repository Assistant & Pull Request Reviewer
 
-> **"Understand any codebase instantly, review pull requests across all 5 engineering pillars with 100% benchmark precision, and keep developers in total control of write operations."**
+> Review pull requests, ask questions about indexed code, and approve suggested changes before they are written.
 
 A production-grade, multi-tenant AI repository assistant that indexes whole codebases, answers complex architectural questions with verifiable line citations, reviews pull requests across **Correctness**, **Performance**, **Security**, **Testing**, and **Maintainability**, suggests unit test suites, and enforces two-phase human-in-the-loop write approvals with full quota governance.
 
@@ -60,27 +60,18 @@ A production-grade, multi-tenant AI repository assistant that indexes whole code
 
 ---
 
-## 📊 AI Evaluation Benchmark Results
+## Review quality and retrieval
 
-ReviewFlow AI includes a reproducible, versioned evaluation benchmark suite (`tests/benchmarks/run-evaluator.ts`) that runs labeled test cases against live configured LLM providers:
+Run `npm run test:benchmark` after database setup. The runner selects Gemini, OpenAI or the built-in mock in that order based on configured keys. Leave both keys unset for an offline run. The mock returns scripted findings, so its scores measure the test pipeline only.
 
-```bash
-npm run test:benchmark
-```
+The five fixtures label four defects and one clean change. Scoring version 2 requires an exact file and category match. A finding must start on an added line, stay within the labeled range and end in the same diff hunk. A critical rating never overrides these rules. Both workers use the same location check before posting inline comments.
 
-### Empirical Evaluation Metrics (Google Gemini)
+- Precision counts one match per labeled defect divided by all predictions, including duplicates and unmatched findings.
+- Recall measures the fraction of labeled defects detected. Severity accuracy uses exact matches among detected defects.
+- The false positive rate counts clean cases with any finding. One clean fixture is too few to estimate a production rate.
+- Location accuracy measures valid diff spans. It cannot establish whether a claim is true. For compatibility, the database field `unsupportedClaimRate` holds the invalid location rate. Empty denominators return zero. See `detailsJson` for case outcomes, counts and scoring version.
 
-| Metric | Measured Value | Target Standard | Status |
-| :--- | :---: | :---: | :---: |
-| **Precision** | **100.0%** | > 85.0% | ✅ Exceeds |
-| **Recall** | **100.0%** | > 85.0% | ✅ Exceeds |
-| **False Positive Rate** | **0.0%** | < 10.0% | ✅ Exceeds |
-| **Severity Accuracy** | **100.0%** | > 90.0% | ✅ Exceeds |
-| **Evidence Location Accuracy** | **100.0%** | 100.0% | ✅ Validated |
-| **Unsupported Claim Rate** | **0.0%** | 0.0% | ✅ Zero Hallucinations |
-| **Average Latency** | **17.2s** | < 30.0s | ✅ Optimal |
-
-*Metrics automatically recorded and persisted to database table `EvaluationBenchmarkRun`.*
+For a retrieval regression check, run `npm run test:integration` with a disposable test database. A 641-chunk fixture puts the best match on the third page and stronger distractors outside the selected repository or directory. Retrieval embeds the query once, processes 300 rows at a time and retains the best k between pages. Scanning all matching chunks still takes time proportional to the corpus size for fixed k.
 
 ---
 
@@ -397,7 +388,7 @@ Services:
 ```bash
 npm run test:unit
 ```
-Runs **38 automated unit, security, and billing tests** covering:
+The unit tests cover the following areas.
 - Binary and non-code filtering in `code-chunker.ts`
 - Language-aware syntax chunking and symbol scope preservation
 - Vector similarity calculations and embedding normalization
@@ -413,7 +404,7 @@ Runs **38 automated unit, security, and billing tests** covering:
 ```bash
 npm run test:benchmark
 ```
-Executes labeled benchmark cases against the live AI provider and reports precision, recall, false positive rates, severity classifications, and token metrics.
+Executes labeled benchmark cases against the selected provider and reports precision, recall, false positive rates, severity classifications, and token metrics.
 
 ### Frontend Production Build
 ```bash
